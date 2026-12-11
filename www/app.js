@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
