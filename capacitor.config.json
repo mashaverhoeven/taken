@@ -1,0 +1,6 @@
+{
+  "appId": "nl.eigen.taken",
+  "appName": "Taken",
+  "webDir": "www",
+  "ios": { "contentInset": "never", "backgroundColor": "#F4F1EA" }
+}

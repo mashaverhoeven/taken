@@ -1,0 +1,51 @@
+name: iPhone-app bouwen (.ipa)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Afhankelijkheden installeren
+        run: npm install --no-audit --no-fund
+
+      - name: iOS-project klaarzetten
+        run: |
+          if [ ! -d ios/App/App.xcodeproj ]; then
+            npx cap add ios --packagemanager SPM || true
+          fi
+          test -d ios/App/App.xcodeproj
+          mkdir -p assets
+          [ -f assets/icon.png ] || cp www/icons/icon-1024.png assets/icon.png
+          npx capacitor-assets generate --ios --iconBackgroundColor '#7B1E34' --splashBackgroundColor '#F4F1EA' || true
+          npx cap copy ios
+
+      - name: App bouwen (zonder ondertekening)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: .ipa maken
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Taken.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Taken-ipa
+          path: Taken.ipa

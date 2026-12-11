@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F1EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Taken">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Taken</title>
+<style>
+:root{
+  --bg:#F4F1EA; --card:#FFFFFF; --ink:#1D2321; --muted:#6B716D; --line:#E4DFD4;
+  --accent:#7B1E34; --accent-soft:#F4DDE3; --warn:#B4541F; --warn-soft:#F7E3D6;
+  --info:#2F5E8C; --info-soft:#DDE8F3; --done:#8A918C; --on-accent:#FFFFFF;
+  --r:16px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#141816; --card:#1E2320; --ink:#EEF0EC; --muted:#9AA19C; --line:#2E3430;
+    --accent:#E07A90; --accent-soft:#3D1E26; --warn:#F09A62; --warn-soft:#3D2A1D;
+    --info:#86B4E0; --info-soft:#1F2E3D; --done:#6F7672; --on-accent:#2A0A12; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+body{padding-top:var(--safe-t);padding-bottom:calc(76px + var(--safe-b));min-height:100vh}
+button{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+header.top{padding:18px 18px 6px}
+header.top h1{margin:0;font-size:30px;letter-spacing:-.02em;font-weight:700}
+header.top .sub{color:var(--muted);font-size:14px;margin-top:2px}
+main{padding:6px 14px 20px}
+.view{display:none}.view.active{display:block}
+
+/* dag/week-wisselaar */
+.monthbar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
+.monthbar .lbl{font-weight:700;font-size:18px;letter-spacing:.06em}
+.k{color:var(--muted);font-size:13px}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  display:grid;place-items:center;font-size:18px;cursor:pointer}
+.todaybtn{border:none;background:none;color:var(--accent);font-weight:600;font-size:14px;padding:4px 8px;cursor:pointer}
+
+/* dagknoppen ma t/m zo */
+.days7{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:0 0 6px}
+.dchip{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:7px 0 6px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
+.dchip span{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dchip b{font-size:17px;font-weight:700}
+.dchip i{font-style:normal;font-size:11px;font-weight:700;height:15px;line-height:15px;color:var(--accent)}
+.dchip i.alldone{color:var(--done)}
+.dchip.today{border-color:var(--accent)}
+.dchip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.dchip.on span,.dchip.on i,.dchip.on i.alldone{color:var(--on-accent)}
+
+/* samenvatting */
+.summary{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:14px;border:1px solid var(--line)}
+.summary .row{display:flex;justify-content:space-between;align-items:baseline}
+.summary .big{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 2px}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+
+/* lijsten */
+.section-h{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 8px;
+  font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.section-h.big{font-size:18px;color:var(--accent);text-transform:none;letter-spacing:0;font-weight:750;margin-top:20px}
+.section-h.big .dn{cursor:pointer}
+.section-h.big .dd{font-size:14px;color:var(--muted);font-weight:500;margin-left:6px}
+.section-h .pill{vertical-align:2px;margin-left:6px}
+.list{background:var(--card);border-radius:var(--r);border:1px solid var(--line);overflow:hidden}
+.list[data-group]:empty{min-height:50px}
+.list[data-group]:empty::after{content:'Geen taken';display:block;padding:14px;text-align:center;color:var(--muted);font-size:14px;font-style:italic}
+.item{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--line);cursor:pointer;background:var(--card)}
+.item:first-child{border-top:none}
+.item .main{flex:1;min-width:0}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{font-size:13px;color:var(--muted);margin-top:1px}
+.item .s.note{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.item.done .t{text-decoration:line-through;color:var(--done)}
+.item.done .s{color:var(--done)}
+
+.check{width:30px;height:30px;flex:none;border-radius:50%;border:2px solid var(--line);background:transparent;
+  display:grid;place-items:center;cursor:pointer;transition:all .15s;padding:0}
+.check svg{width:16px;height:16px;opacity:0;stroke:var(--on-accent);stroke-width:3;fill:none}
+.check.on{background:var(--accent);border-color:var(--accent)}
+.check.on svg{opacity:1}
+
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;
+  background:var(--line);color:var(--muted);margin-right:4px}
+.pill.green{background:var(--accent-soft);color:var(--accent)}
+.pill.orange{background:var(--warn-soft);color:var(--warn)}
+.pill.blue{background:var(--info-soft);color:var(--info)}
+
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+.addbtn2{padding:13px 8px;border-radius:14px;border:2px solid var(--accent);background:var(--card);color:var(--accent);
+  font-weight:650;font-size:15px;cursor:pointer}
+.addbtn2:active{background:var(--accent-soft)}
+.emptystate{text-align:center;color:var(--muted);padding:34px 20px;font-size:15px}
+
+/* verslepen */
+.grip{flex:none;width:28px;height:36px;margin-right:-6px;display:grid;place-items:center;touch-action:none;cursor:grab;color:var(--muted)}
+.grip svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.grip,.item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.nosel{-webkit-user-select:none;user-select:none}
+.item.dragging{position:fixed;z-index:50;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:12px;border:1px solid var(--line);pointer-events:none;transform:scale(1.02)}
+.ph{background:var(--accent-soft);border-top:1px solid var(--line)}
+.ph:first-child{border-top:none}
+
+/* tabbalk */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);
+  background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--safe-b));z-index:10}
+nav.tabs button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-size:11px;color:var(--muted);padding:4px 0;cursor:pointer;position:relative}
+nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.on{color:var(--accent)}
+nav.tabs .badge{position:absolute;top:0;left:calc(50% + 8px);background:var(--warn);color:#fff;font-size:10px;
+  font-weight:700;border-radius:99px;min-width:16px;height:16px;line-height:16px;padding:0 4px}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;background:var(--bg);
+  border-radius:20px 20px 0 0;padding:8px 18px calc(24px + var(--safe-b));transform:translateY(105%);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1);z-index:21;max-width:640px;margin:0 auto}
+.sheet.on{transform:none}
+.sheet .grab{width:40px;height:5px;border-radius:99px;background:var(--line);margin:4px auto 10px}
+.sheet h2{margin:0 0 14px;font-size:20px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:12px;padding:3px;margin:4px 0 12px}
+.seg button{border:none;background:none;padding:9px 0;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
+.field input,.field select,.field textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}
+.field textarea{min-height:80px;resize:vertical}
+.daypick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.daypick button{padding:10px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;cursor:pointer}
+.daypick button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.quick{display:flex;gap:8px;margin-top:8px}
+.quick button{border:none;background:none;color:var(--accent);font-weight:600;font-size:14px;padding:2px 4px;cursor:pointer}
+
+.toggle{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--card);font-size:15px}
+.toggle input{width:22px;height:22px;accent-color:var(--accent)}
+.actions{display:flex;gap:10px;margin-top:16px}
+.btn{flex:1;padding:14px;border-radius:14px;border:none;font-weight:650;font-size:16px;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.ghost{background:var(--card);border:1px solid var(--line)}
+.btn.danger{background:none;color:var(--warn);flex:0 0 auto;padding:14px 8px}
+.hint{font-size:13px;color:var(--muted);margin:-4px 2px 12px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.backupstatus{font-size:14px;font-weight:600;padding:10px 12px;border-radius:12px;margin:0 0 12px}
+.backupstatus.ok{background:var(--accent-soft);color:var(--accent)}
+.backupstatus.warn{background:var(--warn-soft);color:var(--warn)}
+.backupstatus small{font-weight:400}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;
+  transition:all .2s;z-index:30;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header class="top"><h1 id="title">Taken</h1><div class="sub" id="subtitle"></div></header>
+<main>
+  <section class="view active" id="v-day"></section>
+  <section class="view" id="v-week"></section>
+  <section class="view" id="v-settings"></section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="day" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>Dag<span class="badge" id="b-day" hidden></span></button>
+  <button data-tab="week"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.6"/></svg>Week</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Instellingen</button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheet-body"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
