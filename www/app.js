@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.6';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -182,14 +182,13 @@ function renderDay() {
     ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
       : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
     <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
-    <div class="bottomzone">
-    ${done.length ? `<button class="section-h big fold" id="doneT" aria-expanded="${showDone}"><span>Gedaan <span class="cnt">(${done.length})</span></span><span class="foldlink">${showDone ? 'Verbergen ▾' : 'Tonen ›'}</span></button>
-      ${showDone ? `<div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}` : ''}
-    ${all.length ? `<div class="summary" style="margin-top:18px">
-      <div class="row"><div><div class="k">${labelFilter ? esc(labelFilter) + ' gedaan' : 'Gedaan'} ${rel || 'op ' + DAYNAMES[w - 1]}</div><div class="big num">${done.length} van ${all.length}</div></div>
-      <div style="text-align:right"><div class="k">Nog te doen</div><div class="num" style="font-weight:600">${open.length}</div></div></div>
-      <div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}
-    </div>`;
+    ${all.length ? `<div class="bottomzone" id="bz">
+      <div class="donecard">
+        <button class="fold" id="doneT" ${done.length ? '' : 'disabled'} aria-expanded="${showDone}"><span class="dh">Gedaan <span class="cnt">(${done.length})</span></span>${done.length ? `<span class="foldlink">${showDone ? 'Verbergen ▾' : 'Tonen ›'}</span>` : ''}</button>
+        <div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><span class="num">${done.length} van ${all.length}${labelFilter ? ' ' + esc(labelFilter.toLowerCase()) : ''}</span></div>
+      </div>
+      ${showDone && done.length ? `<div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}
+    </div>` : ''}`;
 
   const v = $('#v-day');
   v.classList.toggle('past', d < t0);
@@ -556,22 +555,29 @@ function badges() {
   const d = today(), left = tasksOn(d).filter(t => !isDone(d, t.id)).length;
   const b = $('#b-day'); b.hidden = !left; b.textContent = left;
 }
-// Laat de Dag-weergave minstens het scherm vullen, zodat Gedaan en de voortgang onderaan staan
-function fitDay() {
-  const v = $('#v-day'); if (!v.classList.contains('active')) return;
-  const below = parseFloat(getComputedStyle(document.body).paddingBottom) + parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
-  v.style.minHeight = Math.max(0, window.innerHeight - (v.getBoundingClientRect().top + window.scrollY) - below) + 'px';
+// Gedaan + voortgang onderaan vastzetten, maar alleen als het vak daar niets afdekt
+function pinBottom() {
+  const bz = $('#bz'); if (!bz || !$('#v-day').classList.contains('active')) return;
+  bz.classList.remove('pin');
+  if (showDone) return;
+  const tabsTop = document.querySelector('nav.tabs').getBoundingClientRect().top + window.scrollY;
+  const r = bz.getBoundingClientRect(), bzTop = r.top + window.scrollY;
+  if (bzTop + r.height <= tabsTop - 4) return;                    // past al: staat vanzelf onderaan
+  const prev = bz.previousElementSibling, above = prev ? prev.getBoundingClientRect().bottom + window.scrollY : 0;
+  if (tabsTop - above - 10 >= r.height) bz.classList.add('pin'); // genoeg vrije ruimte boven de tabbalk
 }
-window.addEventListener('resize', fitDay);
+window.addEventListener('resize', () => pinBottom());
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + tab));
   $('#title').textContent = TITLES[tab];
-  $('#subtitle').textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+  // op de Dag staat de datum al groot in beeld, dus daar geen tweede datum onder de titel
+  $('#subtitle').textContent = tab === 'day' ? '' : new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#subtitle').hidden = tab === 'day';
   ({ day: renderDay, week: renderWeek, settings: renderSettings })[tab]();
   badges();
   updateBadge();
-  fitDay();
+  pinBottom(); setTimeout(pinBottom, 350);
 }
 render();
 try {

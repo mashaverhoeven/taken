@@ -27,16 +27,27 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
-body{padding-top:var(--safe-t);padding-bottom:calc(66px + var(--safe-b));min-height:100vh}
+body{padding-top:var(--safe-t);padding-bottom:calc(66px + var(--safe-b));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 header.top{padding:18px 18px 6px}
 header.top h1{margin:0;font-size:30px;letter-spacing:-.02em;font-weight:700}
 header.top .sub{color:var(--muted);font-size:14px;margin-top:2px}
-main{padding:6px 14px 10px}
+main{padding:6px 14px 10px;flex:1;display:flex;flex-direction:column}
 .view{display:none}.view.active{display:block}
-#v-day.active{display:flex;flex-direction:column}
-.bottomzone{margin-top:auto;padding-top:18px}
+#v-day.active{display:flex;flex-direction:column;flex:1}
+.bottomzone{margin-top:auto;padding-top:12px}
+#v-day .section-h.big{margin-top:14px}
+#v-day .addrow{margin-top:12px}
+#v-day .monthbar{margin:2px 0 8px}
+.bottomzone.pin{position:fixed;left:14px;right:14px;bottom:calc(66px + var(--safe-b) + 6px);z-index:5;padding-top:0;max-width:612px;margin:0 auto}
+.donecard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 13px;margin-bottom:8px}
+.donecard .fold{width:100%;display:flex;justify-content:space-between;align-items:center;margin:0}
+.donecard .dh{font-size:18px;font-weight:750;color:var(--accent)}
+.donecard .fold:disabled{cursor:default}
+.prog{display:flex;align-items:center;gap:10px;margin-top:8px}
+.prog .bar{flex:1;margin:0}
+.prog span{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .bottomzone .fold{margin-top:0}
 
 /* dag/week-wisselaar */
@@ -51,8 +62,8 @@ main{padding:6px 14px 10px}
 
 /* dagknoppen ma t/m zo */
 .days7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:5px;margin:0 0 6px;align-items:center}
-.dchip.on{padding:12px 0 9px;border-radius:16px;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
-.dchip.on b{font-size:30px;line-height:1.1}
+.dchip.on{padding:9px 0 7px;border-radius:16px;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
+.dchip.on b{font-size:27px;line-height:1.05}
 .dchip.on span{font-size:13px}
 .dchip.on i{font-size:12px}
 .dchip{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:7px 0 6px;cursor:pointer;
@@ -98,7 +109,7 @@ main{padding:6px 14px 10px}
 .item.done{background:transparent}
 .item.done .t{font-weight:500}
 #v-day .list[data-group=done]{background:transparent;border-style:dashed}
-.fold{width:calc(100% - 8px);border:none;background:none;padding:0;font-family:inherit;cursor:pointer;text-align:left}
+.fold{width:100%;border:none;background:none;padding:0;font-family:inherit;cursor:pointer;text-align:left}
 .fold .cnt{font-weight:600;color:var(--muted);font-size:16px}
 .fold .foldlink{font-size:14px;font-weight:600;color:var(--accent)}
 .item.done .t{text-decoration:line-through;color:var(--done)}
@@ -120,9 +131,9 @@ main{padding:6px 14px 10px}
 .item.done .pill{opacity:.7}
 
 /* labelfilter */
-.chips{display:flex;gap:8px;margin:10px 0 2px;overflow-x:auto;scrollbar-width:none}
+.chips{display:flex;gap:8px;margin:8px 0 0;overflow-x:auto;scrollbar-width:none}
 .chips.wrap{flex-wrap:wrap;margin:0}
-.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 15px;font-size:14px;font-weight:600;
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 15px;font-size:14px;font-weight:600;
   white-space:nowrap;cursor:pointer;color:var(--ink)}
 .chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .chip.add{border-style:dashed;color:var(--accent)}
