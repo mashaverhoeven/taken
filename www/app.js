@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -13,7 +13,7 @@ const seed = () => ({ version: 1, tasks: [], done: {}, seq: {}, labels: ['Boodsc
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { state = seed(); }
 state.tasks = state.tasks || []; state.done = state.done || {}; state.seq = state.seq || {};
-state.settings = { badge: true, ...(state.settings || {}) };
+state.settings = { badge: true, heart: true, ...(state.settings || {}) };
 if (!Array.isArray(state.labels)) state.labels = ['Boodschappen'];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Opslaan mislukt'); } };
 save();
@@ -130,11 +130,24 @@ function bindItems(root) {
   root.querySelectorAll('[data-check]').forEach(b => b.onclick = e => { e.stopPropagation(); toggleDone(b.dataset.date, b.dataset.check); });
   root.querySelectorAll('.item[data-id]').forEach(el => el.onclick = () => editTask(el.dataset.id, { date: el.dataset.date }));
 }
+/* Beloning: een bordeauxrood hartje springt naar voren als je een taak afrondt */
+const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.9 1.3 5.4 3.2 1.5-1.9 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+function celebrate() {
+  if (!state.settings.heart) return;
+  const box = document.createElement('div'); box.className = 'heartpop';
+  const minis = Array.from({ length: 7 }, (_, i) => {
+    const a = (i / 7) * Math.PI * 2 + Math.random() * .5, r = 90 + Math.random() * 50;
+    return `<i style="--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r)}px;--d:${(Math.random() * .12).toFixed(2)}s;--s:${(.45 + Math.random() * .35).toFixed(2)}">${HEART}</i>`;
+  }).join('');
+  box.innerHTML = `<b>${HEART}</b>${minis}`;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1400);
+}
 function toggleDone(date, id) {
   const t = taskById(id); if (!t) return;
   state.done[date] = state.done[date] || {};
   if (state.done[date][id]) { delete state.done[date][id]; toast('Weer op te doen gezet'); }
-  else { state.done[date][id] = true; toast(`${t.title} gedaan`); }
+  else { state.done[date][id] = true; toast(`${t.title} gedaan`); celebrate(); }
   if (!Object.keys(state.done[date]).length) delete state.done[date];
   save(); render();
 }
@@ -445,6 +458,8 @@ function renderSettings() {
       <button class="btn ghost" style="width:100%" id="s-import">Backup kiezen…</button><input type="file" id="s-file" accept="application/json,.json" hidden></div>
     ${badgeOK ? `<div class="card"><h3>Getal op het app-icoon</h3><p>Een rood bolletje op het icoon met het aantal taken dat je vandaag nog moet doen. De eerste keer vraagt je iPhone of Taken meldingen mag sturen: kies <b>Sta toe</b>. Je krijgt geen berichten, alleen het getal.</p>
       <label class="toggle">Getal tonen <input type="checkbox" id="s-badge" ${state.settings.badge ? 'checked' : ''}></label></div>` : ''}
+    <div class="card"><h3>Hartje bij afronden</h3><p>Als je een taak afvinkt, springt er een hartje naar voren als beloning.</p>
+      <label class="toggle">Hartje tonen <input type="checkbox" id="s-heart" ${state.settings.heart ? 'checked' : ''}></label></div>
     ${past ? `<div class="card"><h3>Opruimen</h3><p>${past} ${past === 1 ? 'eenmalige taak ligt' : 'eenmalige taken liggen'} in het verleden.</p>
       <button class="btn ghost" style="width:100%" id="s-clean">Oude eenmalige taken verwijderen</button></div>` : ''}
     ${standalone ? '' : `<div class="card"><h3>Op je beginscherm zetten</h3><p>Open deze pagina in Safari, tik op het deel-icoon (vierkant met pijl) en kies <b>Zet op beginscherm</b>. Daarna werkt de app als een gewone app, ook offline.</p></div>`}
@@ -456,6 +471,7 @@ function renderSettings() {
     <div class="card"><h3>Overzicht</h3><p class="num">${weekly} wekelijkse ${weekly === 1 ? 'taak' : 'taken'} · ${onceN} eenmalige ${onceN === 1 ? 'taak' : 'taken'}</p>
       <button class="btn danger" style="padding:0" id="s-reset">Alles wissen en opnieuw beginnen</button></div>`;
   const sb = $('#s-badge'); if (sb) sb.onchange = () => { state.settings.badge = sb.checked; save(); updateBadge(); toast(sb.checked ? 'Getal staat aan' : 'Getal staat uit'); };
+  $('#s-heart').onchange = e => { state.settings.heart = e.target.checked; save(); if (e.target.checked) celebrate(); };
   $('#s-export').onclick = exportData;
   $('#s-addlab').onclick = () => { const n = $('#s-newlab').value.trim(); if (!n) return;
     if (state.labels.some(l => l.toLowerCase() === n.toLowerCase())) { toast('Dat label bestaat al'); return; }
