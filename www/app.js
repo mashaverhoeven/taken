@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -136,12 +136,12 @@ function celebrate() {
   if (!state.settings.heart) return;
   const box = document.createElement('div'); box.className = 'heartpop';
   const minis = Array.from({ length: 7 }, (_, i) => {
-    const a = (i / 7) * Math.PI * 2 + Math.random() * .5, r = 90 + Math.random() * 50;
+    const a = (i / 7) * Math.PI * 2 + Math.random() * .5, r = 120 + Math.random() * 60;
     return `<i style="--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r)}px;--d:${(Math.random() * .12).toFixed(2)}s;--s:${(.45 + Math.random() * .35).toFixed(2)}">${HEART}</i>`;
   }).join('');
   box.innerHTML = `<b>${HEART}</b>${minis}`;
   document.body.appendChild(box);
-  setTimeout(() => box.remove(), 1400);
+  setTimeout(() => box.remove(), 2600);
 }
 function toggleDone(date, id) {
   const t = taskById(id); if (!t) return;
@@ -179,12 +179,14 @@ function renderDay() {
     ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
       : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
     <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
+    <div class="bottomzone">
     ${done.length ? `<button class="section-h big fold" id="doneT" aria-expanded="${showDone}"><span>Gedaan <span class="cnt">(${done.length})</span></span><span class="foldlink">${showDone ? 'Verbergen ▾' : 'Tonen ›'}</span></button>
       ${showDone ? `<div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}` : ''}
     ${all.length ? `<div class="summary" style="margin-top:18px">
       <div class="row"><div><div class="k">${labelFilter ? esc(labelFilter) + ' gedaan' : 'Gedaan'} ${rel || 'op ' + DAYNAMES[w - 1]}</div><div class="big num">${done.length} van ${all.length}</div></div>
       <div style="text-align:right"><div class="k">Nog te doen</div><div class="num" style="font-weight:600">${open.length}</div></div></div>
-      <div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}`;
+      <div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}
+    </div>`;
 
   const v = $('#v-day');
   v.classList.toggle('past', d < t0);
@@ -551,6 +553,13 @@ function badges() {
   const d = today(), left = tasksOn(d).filter(t => !isDone(d, t.id)).length;
   const b = $('#b-day'); b.hidden = !left; b.textContent = left;
 }
+// Laat de Dag-weergave minstens het scherm vullen, zodat Gedaan en de voortgang onderaan staan
+function fitDay() {
+  const v = $('#v-day'); if (!v.classList.contains('active')) return;
+  const below = parseFloat(getComputedStyle(document.body).paddingBottom) + parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
+  v.style.minHeight = Math.max(0, window.innerHeight - (v.getBoundingClientRect().top + window.scrollY) - below) + 'px';
+}
+window.addEventListener('resize', fitDay);
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + tab));
@@ -559,6 +568,7 @@ function render() {
   ({ day: renderDay, week: renderWeek, settings: renderSettings })[tab]();
   badges();
   updateBadge();
+  fitDay();
 }
 render();
 try {
