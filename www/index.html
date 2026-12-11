@@ -155,16 +155,37 @@ body.nosel{-webkit-user-select:none;user-select:none}
 .pasttoggle{display:block;width:100%;margin:14px 0 0;padding:11px 14px;border-radius:12px;border:1px dashed var(--line);
   background:transparent;color:var(--muted);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
 
-/* hartje bij afronden */
+/* hartje bij afronden: springt naar voren, klopt drie keer, zweeft weg */
 .heartpop{position:fixed;left:50%;top:45%;width:0;height:0;z-index:40;pointer-events:none}
-.heartpop svg{display:block;width:100%;height:100%;fill:var(--accent)}
-.heartpop b{position:absolute;width:210px;height:210px;left:-105px;top:-105px;filter:drop-shadow(0 10px 24px color-mix(in srgb,var(--accent) 45%,transparent));
-  animation:heartpop 2.4s cubic-bezier(.2,.9,.3,1.2) forwards}
-.heartpop i{position:absolute;width:40px;height:40px;left:-20px;top:-20px;opacity:0;animation:heartmini 1.2s ease-out var(--d) forwards}
-@keyframes heartpop{0%{transform:scale(0);opacity:0}14%{transform:scale(1.22);opacity:1}21%{transform:scale(.92)}28%{transform:scale(1.04)}35%{transform:scale(1)}50%{transform:scale(1.07)}62%{transform:scale(1)}82%{transform:scale(1);opacity:1}100%{transform:translateY(-80px) scale(.85);opacity:0}}
-@keyframes heartmini{0%{transform:translate(0,0) scale(0);opacity:0}25%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(var(--s));opacity:0}}
-@media (prefers-reduced-motion:reduce){.heartpop b{animation:heartfade 2s ease forwards}.heartpop i{display:none}
-  @keyframes heartfade{0%,70%{opacity:1}100%{opacity:0}}}
+.heartpop svg{display:block;width:100%;height:100%;fill:var(--accent);overflow:visible}
+.heartpop .shine{fill:none;stroke:#fff;stroke-opacity:.45;stroke-width:5;stroke-linecap:round}
+.heartpop b{position:absolute;width:220px;height:220px;left:-110px;top:-110px;
+  filter:drop-shadow(0 12px 26px color-mix(in srgb,var(--accent) 45%,transparent));
+  animation:heartin 3.7s cubic-bezier(.25,.9,.35,1.15) forwards}
+.heartpop b svg{transform-origin:50% 58%;animation:heartbeat .8s ease-in-out .75s 3}
+.heartpop .ring{position:absolute;inset:18%;border-radius:50%;border:4px solid var(--accent);opacity:0;animation:ripple .8s ease-out .75s 3}
+.heartpop .ring.r2{animation-delay:.95s;border-width:2px}
+.heartpop i{position:absolute;width:42px;height:42px;left:-21px;top:-21px;opacity:0;animation:heartmini 1.3s ease-out var(--d) forwards}
+.heartpop i svg{transform:rotate(var(--r,0deg))}
+@keyframes heartin{
+  0%{transform:scale(0) rotate(-12deg);opacity:0}
+  9%{transform:scale(1.25,.88) rotate(4deg);opacity:1}
+  14%{transform:scale(.9,1.1) rotate(-3deg)}
+  19%{transform:scale(1.04,.97) rotate(1deg)}
+  23%{transform:scale(1) rotate(0)}
+  86%{transform:scale(1) rotate(0);opacity:1}
+  100%{transform:translateY(-110px) scale(.7) rotate(8deg);opacity:0}}
+@keyframes heartbeat{
+  0%{transform:scale(1) rotate(0)}
+  14%{transform:scale(1.16) rotate(-4deg)}
+  26%{transform:scale(.97) rotate(1deg)}
+  40%{transform:scale(1.1) rotate(3deg)}
+  62%{transform:scale(1) rotate(0)}
+  100%{transform:scale(1) rotate(0)}}
+@keyframes ripple{0%{transform:scale(.7);opacity:.45}100%{transform:scale(1.9);opacity:0}}
+@keyframes heartmini{0%{transform:translate(0,0) scale(0) rotate(0);opacity:0}25%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(var(--s)) rotate(25deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.heartpop b{animation:heartfade 3s ease forwards}.heartpop b svg,.heartpop .ring{animation:none}.heartpop i{display:none}
+  @keyframes heartfade{0%,80%{opacity:1}100%{opacity:0}}}
 
 /* tabbalk */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);

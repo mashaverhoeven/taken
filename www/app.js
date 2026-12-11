@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -131,7 +131,10 @@ function bindItems(root) {
   root.querySelectorAll('.item[data-id]').forEach(el => el.onclick = () => editTask(el.dataset.id, { date: el.dataset.date }));
 }
 /* Beloning: een bordeauxrood hartje springt naar voren als je een taak afrondt */
-const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.9 1.3 5.4 3.2 1.5-1.9 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+// Handgetekende, iets scheve hartvorm (geen perfect symmetrisch icoon)
+const HEART_PATH = 'M50 89C39 81 15 66 9.5 45 5.5 28 15 12.5 30.5 12.5 41 12.8 47.5 20 51 29.5 55 19 63 10.5 75.5 11.2 90 12 98 26.5 92.5 44 86.5 63 63.5 79.5 50 89Z';
+const HEART = `<svg viewBox="0 0 100 100"><path d="${HEART_PATH}"/></svg>`;
+const HEART_BIG = `<svg viewBox="0 0 100 100"><path d="${HEART_PATH}"/><path class="shine" d="M20 33c1-9 8-14 15-12"/></svg>`;
 function celebrate() {
   if (!state.settings.heart) return;
   const box = document.createElement('div'); box.className = 'heartpop';
@@ -139,9 +142,9 @@ function celebrate() {
     const a = (i / 7) * Math.PI * 2 + Math.random() * .5, r = 120 + Math.random() * 60;
     return `<i style="--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r)}px;--d:${(Math.random() * .12).toFixed(2)}s;--s:${(.45 + Math.random() * .35).toFixed(2)}">${HEART}</i>`;
   }).join('');
-  box.innerHTML = `<b>${HEART}</b>${minis}`;
+  box.innerHTML = `<b><span class="ring"></span><span class="ring r2"></span>${HEART_BIG}</b>${minis}`;
   document.body.appendChild(box);
-  setTimeout(() => box.remove(), 2600);
+  setTimeout(() => box.remove(), 3900);
 }
 function toggleDone(date, id) {
   const t = taskById(id); if (!t) return;
