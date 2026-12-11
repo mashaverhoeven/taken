@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -123,7 +123,7 @@ function renderDay() {
   $('#v-day').innerHTML = `
     <div class="monthbar">
       <button class="iconbtn" id="prevD" aria-label="Vorige dag">‹</button>
-      <div style="text-align:center"><div class="lbl">${DAYNAMES[w - 1].toUpperCase()} ${dm(d)}</div><div class="k">${rel ? cap(rel) : 'Week ' + weekNo(d)}${d < t0 ? ' · archief' : ''}</div>${d === t0 ? '' : '<button class="todaybtn" id="toToday">Naar vandaag</button>'}</div>
+      <div style="text-align:center"><div class="lbl">${cap(DAYNAMES[w - 1])} ${parseISO(d).getDate()} ${parseISO(d).toLocaleDateString('nl-NL', { month: 'long' })}</div><div class="k">${rel ? cap(rel) : 'Week ' + weekNo(d)}${d < t0 ? ' · archief' : ''}</div>${d === t0 ? '' : '<button class="todaybtn" id="toToday">Naar vandaag</button>'}</div>
       <button class="iconbtn" id="nextD" aria-label="Volgende dag">›</button>
     </div>
     <div class="days7">${chips}</div>

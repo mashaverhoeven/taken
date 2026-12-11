@@ -38,7 +38,9 @@ main{padding:6px 14px 20px}
 
 /* dag/week-wisselaar */
 .monthbar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
-.monthbar .lbl{font-weight:700;font-size:18px;letter-spacing:.06em}
+.monthbar .lbl{font-weight:700;font-size:18px;letter-spacing:.06em;white-space:nowrap}
+.monthbar>div{flex:1;min-width:0;padding:0 6px}
+#v-day .monthbar .lbl{letter-spacing:0;font-size:clamp(17px,5vw,20px)}
 .k{color:var(--muted);font-size:13px}
 .iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);
   display:grid;place-items:center;font-size:18px;cursor:pointer}
