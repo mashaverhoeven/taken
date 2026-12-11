@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -101,8 +101,9 @@ function renderDay() {
   const open = all.filter(t => !isDone(d, t.id)), done = all.filter(t => isDone(d, t.id));
   const pct = all.length ? Math.round(done.length / all.length * 100) : 0;
   const rel = d === t0 ? 'vandaag' : d === addDays(t0, 1) ? 'morgen' : d === addDays(t0, -1) ? 'gisteren' : '';
-  const chips = SHORT.map((s, i) => {
-    const date = addDays(ws, i), ts = tasksOn(date), left = ts.filter(t => !isDone(date, t.id)).length;
+  // 7 dagen met de bekeken dag (standaard vandaag) groot in het midden
+  const chips = [-3, -2, -1, 0, 1, 2, 3].map(off => {
+    const date = addDays(d, off), s = SHORT[wd(date) - 1], ts = tasksOn(date), left = ts.filter(t => !isDone(date, t.id)).length;
     const mark = !ts.length ? '' : left ? `<i>${left}</i>` : '<i class="alldone">✓</i>';
     return `<button class="dchip ${date === d ? 'on' : ''} ${date === t0 ? 'today' : ''} ${date < t0 ? 'past' : ''}" data-date="${date}"><span>${s}</span><b>${parseISO(date).getDate()}</b>${mark || '<i></i>'}</button>`;
   }).join('');
