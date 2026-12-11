@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -106,6 +106,7 @@ function askSeries(title, t, date, onOnly, onAll, onCancel) {
 /* ============ UI-basis ============ */
 let tab = 'day';
 let showPast = false;
+let showDone = false; // afgevinkte taken op de Dag standaard ingeklapt
 let viewDate = today();
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1800); }
@@ -165,7 +166,8 @@ function renderDay() {
     ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
       : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
     <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
-    ${done.length ? `<div class="section-h big">Gedaan</div><div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}
+    ${done.length ? `<button class="section-h big fold" id="doneT" aria-expanded="${showDone}"><span>Gedaan <span class="cnt">(${done.length})</span></span><span class="foldlink">${showDone ? 'Verbergen ▾' : 'Tonen ›'}</span></button>
+      ${showDone ? `<div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}` : ''}
     ${all.length ? `<div class="summary" style="margin-top:18px">
       <div class="row"><div><div class="k">${labelFilter ? esc(labelFilter) + ' gedaan' : 'Gedaan'} ${rel || 'op ' + DAYNAMES[w - 1]}</div><div class="big num">${done.length} van ${all.length}</div></div>
       <div style="text-align:right"><div class="k">Nog te doen</div><div class="num" style="font-weight:600">${open.length}</div></div></div>
@@ -178,6 +180,7 @@ function renderDay() {
   const tt = $('#toToday'); if (tt) tt.onclick = () => { viewDate = today(); render(); };
   v.querySelectorAll('.dchip').forEach(c => c.onclick = () => { viewDate = c.dataset.date; render(); });
   bindFilter(v);
+  const dt = $('#doneT'); if (dt) dt.onclick = () => { showDone = !showDone; render(); };
   $('#addDaily').onclick = () => editTask(null, { days: [1, 2, 3, 4, 5, 6, 7], date: d });
   $('#addOnce').onclick = () => editTask(null, { once: true, date: d });
   bindItems(v);
