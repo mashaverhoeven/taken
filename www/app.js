@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -87,7 +87,7 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></
 
 function itemHTML(t, date) {
   const done = isDone(date, t.id);
-  const tag = (t.label ? `<span class="pill tag">${esc(t.label)}</span>` : '') + (t.date ? '<span class="pill once">Eén keer</span>' : '');
+  const tag = (t.label ? `<span class="pill tag">${esc(t.label)}</span>` : '');
   return `<div class="item ${done ? 'done' : 'open'}" data-id="${t.id}" data-date="${date}">
     <button class="check ${done ? 'on' : ''}" data-check="${t.id}" data-date="${date}" aria-label="Afvinken">${CHECK_SVG}</button>
     <div class="main"><div class="t">${esc(t.title) || 'Naamloos'}</div>${t.note || tag ? `<div class="s note">${tag}${esc(t.note)}</div>` : ''}</div>${GRIP}</div>`;
