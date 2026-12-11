@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -40,7 +40,8 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* Welke taken staan er op een datum, in de eigen volgorde */
 const taskById = id => state.tasks.find(t => t.id === id);
-const onDate = (t, date) => t.date ? t.date === date : (t.days || []).includes(wd(date));
+// t.skip: datums waarop een herhalende taak één keer niet geldt (gewijzigd, verplaatst of verwijderd)
+const onDate = (t, date) => t.date ? t.date === date : (t.days || []).includes(wd(date)) && !(t.skip || []).includes(date);
 /* Labels: elke taak kan één label hebben (bijv. Boodschappen). Met het filter bovenaan zie je alleen die taken. */
 let labelFilter = '';
 const matches = t => !labelFilter || (t.label || '') === labelFilter;
@@ -70,6 +71,38 @@ function applyOrder(date, ids) {
   state.seq[w] = seq;
 }
 
+/* ============ Herhalende taken: alleen deze of hele reeks ============ */
+const longDate = s => `${DAYNAMES[wd(s) - 1]} ${parseISO(s).getDate()} ${parseISO(s).toLocaleDateString('nl-NL', { month: 'long' })}`;
+const daysLabel = days => days.length === 7 ? 'elke dag' : days.length === 5 && !days.includes(6) && !days.includes(7) ? 'elke werkdag'
+  : days.length <= 2 ? 'elke ' + days.map(d => DAYNAMES[d - 1]).join(' en ') : 'elke ' + days.map(d => SHORT[d - 1]).join(', ');
+function moveDone(fromDate, fromId, toDate, toId) {
+  if (!isDone(fromDate, fromId)) return;
+  delete state.done[fromDate][fromId]; if (!Object.keys(state.done[fromDate]).length) delete state.done[fromDate];
+  state.done[toDate] = state.done[toDate] || {}; state.done[toDate][toId] = true;
+}
+// Haalt één dag uit de reeks en zet er een losse taak voor in de plaats (met eventuele wijzigingen)
+function detach(src, fromDate, fields = {}) {
+  const shown = tasksOn(fromDate).map(x => x.id);
+  src.skip = [...new Set([...(src.skip || []), fromDate])].sort();
+  const one = { id: uid(), title: src.title, note: src.note, label: src.label || '', days: [], date: fromDate, ...fields };
+  state.tasks.push(one);
+  if (one.date === fromDate) applyOrder(fromDate, shown.map(id => id === src.id ? one.id : id));
+  moveDone(fromDate, src.id, one.date, one.id);
+  return one;
+}
+function askSeries(title, t, date, onOnly, onAll, onCancel) {
+  openSheet(`<h2>${title}</h2>
+    <p class="hint">“${esc(t.title)}” is een herhalende taak (${daysLabel(t.days)}).</p>
+    <div class="choice">
+      <button class="btn primary" id="c-one">Alleen deze taak<small>${longDate(date)}</small></button>
+      <button class="btn ghost" id="c-all">Hele reeks<small>${daysLabel(t.days)}</small></button>
+      <button class="btn ghost" id="c-no">Annuleren</button></div>`, root => {
+    root.querySelector('#c-one').onclick = () => { onOnly(); save(); closeSheet(); render(); };
+    root.querySelector('#c-all').onclick = () => { onAll(); save(); closeSheet(); render(); };
+    root.querySelector('#c-no').onclick = () => { closeSheet(); if (onCancel) onCancel(); };
+  });
+}
+
 /* ============ UI-basis ============ */
 let tab = 'day';
 let showPast = false;
@@ -78,7 +111,7 @@ let viewDate = today();
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1800); }
 function openSheet(html, onMount) { $('#sheet-body').innerHTML = html; $('#sheet').classList.add('on'); $('#scrim').classList.add('on'); $('#sheet').scrollTop = 0; onMount && onMount($('#sheet-body')); }
 function closeSheet() { $('#sheet').classList.remove('on'); $('#scrim').classList.remove('on'); }
-$('#scrim').onclick = closeSheet;
+$('#scrim').onclick = () => { closeSheet(); if (document.querySelector('#c-no')) render(); };
 
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
 
@@ -202,10 +235,21 @@ function renderWeek() {
           state.done[to.date] = state.done[to.date] || {}; state.done[to.date][t.id] = true;
         }
         t.date = to.date;
-      } else if (t.days.includes(to.day)) {
-        toast(`Staat al op ${DAYNAMES[to.day - 1]}`); render(); return;
       } else {
-        t.days = t.days.filter(x => x !== from.day).concat(to.day).sort((a, b) => a - b);
+        // herhalende taak: vragen of alleen deze dag of de hele reeks verschuift
+        const order = () => lists.filter(l => l.date !== to.date).forEach(l => applyOrder(l.date, [...new Set(l.ids)]));
+        askSeries('Taak verplaatsen', t, from.date, () => {
+          const one = detach(t, from.date, { date: to.date });
+          const ids = lists.find(l => l.date === to.date).ids.slice(); ids[moved.index] = one.id;
+          order(); applyOrder(to.date, [...new Set(ids)]);
+          toast(`Alleen ${longDate(from.date)} verplaatst`);
+        }, () => {
+          if (t.days.includes(to.day)) { toast(`Staat al op ${DAYNAMES[to.day - 1]}`); return; }
+          t.days = t.days.filter(x => x !== from.day).concat(to.day).sort((a, b) => a - b);
+          order(); applyOrder(to.date, [...new Set(lists.find(l => l.date === to.date).ids)]);
+          toast(`Reeks verplaatst naar ${DAYNAMES[to.day - 1]}`);
+        }, () => render());
+        return;
       }
       toast(`Verplaatst naar ${DAYNAMES[to.day - 1]}`);
     }
@@ -267,7 +311,7 @@ function makeDraggable(root, onDrop) {
         if (snapshot() === before) return;
         const info = l => ({ day: Number(l.dataset.day) || wd(l.dataset.date), date: l.dataset.date });
         onDrop({
-          moved: { id: item.dataset.id, from: info(fromList), to: info(toList) },
+          moved: { id: item.dataset.id, from: info(fromList), to: info(toList), index: [...toList.querySelectorAll(':scope > .item')].indexOf(item) },
           lists: lists.map(l => ({ ...info(l), ids: [...l.querySelectorAll(':scope > .item')].map(x => x.dataset.id) })),
         });
       };
@@ -334,6 +378,19 @@ function editTask(id, ctx = {}) {
       root.querySelector('#t-cancel').onclick = closeSheet;
       const del = root.querySelector('#t-del');
       if (del) del.onclick = () => {
+        if (!src.date) {
+          askSeries('Taak verwijderen', src, ctxDate, () => {
+            src.skip = [...new Set([...(src.skip || []), ctxDate])].sort();
+            if (isDone(ctxDate, src.id)) { delete state.done[ctxDate][src.id]; if (!Object.keys(state.done[ctxDate]).length) delete state.done[ctxDate]; }
+            toast(`Alleen ${longDate(ctxDate)} verwijderd`);
+          }, () => {
+            state.tasks = state.tasks.filter(x => x.id !== src.id);
+            Object.values(state.seq).forEach(s => { const i = s.indexOf(src.id); if (i >= 0) s.splice(i, 1); });
+            Object.keys(state.done).forEach(k => { delete state.done[k][src.id]; if (!Object.keys(state.done[k]).length) delete state.done[k]; });
+            toast('Hele reeks verwijderd');
+          });
+          return;
+        }
         if (del.dataset.sure) {
           state.tasks = state.tasks.filter(x => x.id !== t.id);
           Object.values(state.seq).forEach(s => { const i = s.indexOf(t.id); if (i >= 0) s.splice(i, 1); });
@@ -353,6 +410,18 @@ function editTask(id, ctx = {}) {
           t.days = [...root.querySelectorAll('#t-days button.on')].map(b => Number(b.dataset.d));
           if (!t.days.length) { toast('Kies minstens één dag'); return; }
           t.date = '';
+        }
+        const key = x => JSON.stringify([x.title, x.note, x.label || '', x.days || [], x.date || '']);
+        if (!isNew && !src.date && onDate(src, ctxDate)) {
+          if (key(t) === key(src)) { closeSheet(); return; }
+          askSeries('Taak wijzigen', src, ctxDate, () => {
+            detach(src, ctxDate, { title: t.title, note: t.note, label: t.label, date: once ? t.date : ctxDate });
+            toast(`Alleen ${longDate(ctxDate)} gewijzigd`);
+          }, () => {
+            state.tasks[state.tasks.findIndex(x => x.id === t.id)] = t;
+            toast('Hele reeks gewijzigd');
+          });
+          return;
         }
         if (isNew) state.tasks.push(t); else state.tasks[state.tasks.findIndex(x => x.id === t.id)] = t;
         save(); closeSheet(); render(); toast('Opgeslagen');
