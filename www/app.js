@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -9,11 +9,12 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 /* tasks: { id, title, note, days:[1..7] (ma=1 … zo=7) voor wekelijks, date:'JJJJ-MM-DD' voor één keer }
    done:  { 'JJJJ-MM-DD': { taskId: true } }  – afvinken geldt per datum, dus elke week begin je weer schoon
    seq:   { '1'..'7': [taskIds] }             – eigen volgorde per weekdag (door slepen) */
-const seed = () => ({ version: 1, tasks: [], done: {}, seq: {}, settings: { badge: true } });
+const seed = () => ({ version: 1, tasks: [], done: {}, seq: {}, labels: ['Boodschappen'], settings: { badge: true } });
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { state = seed(); }
 state.tasks = state.tasks || []; state.done = state.done || {}; state.seq = state.seq || {};
 state.settings = { badge: true, ...(state.settings || {}) };
+if (!Array.isArray(state.labels)) state.labels = ['Boodschappen'];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Opslaan mislukt'); } };
 save();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -40,6 +41,17 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 /* Welke taken staan er op een datum, in de eigen volgorde */
 const taskById = id => state.tasks.find(t => t.id === id);
 const onDate = (t, date) => t.date ? t.date === date : (t.days || []).includes(wd(date));
+/* Labels: elke taak kan één label hebben (bijv. Boodschappen). Met het filter bovenaan zie je alleen die taken. */
+let labelFilter = '';
+const matches = t => !labelFilter || (t.label || '') === labelFilter;
+const shownOn = date => tasksOn(date).filter(matches);
+function filterBar() {
+  const used = state.labels.filter(l => state.tasks.some(t => t.label === l));
+  if (labelFilter && !used.includes(labelFilter)) labelFilter = '';
+  if (!used.length) return '';
+  return `<div class="chips">${[['', 'Alles'], ...used.map(l => [l, l])].map(([k, n]) => `<button class="chip ${labelFilter === k ? 'on' : ''}" data-lf="${esc(k)}">${esc(n)}</button>`).join('')}</div>`;
+}
+function bindFilter(root) { root.querySelectorAll('[data-lf]').forEach(c => c.onclick = () => { labelFilter = c.dataset.lf; render(); }); }
 function tasksOn(date) {
   const w = wd(date), seq = state.seq[w] || [];
   const list = state.tasks.filter(t => onDate(t, date));
@@ -75,7 +87,7 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></
 
 function itemHTML(t, date) {
   const done = isDone(date, t.id);
-  const tag = t.date ? '<span class="pill blue">Eén keer</span>' : '';
+  const tag = (t.label ? `<span class="pill tag">${esc(t.label)}</span>` : '') + (t.date ? '<span class="pill once">Eén keer</span>' : '');
   return `<div class="item ${done ? 'done' : 'open'}" data-id="${t.id}" data-date="${date}">
     <button class="check ${done ? 'on' : ''}" data-check="${t.id}" data-date="${date}" aria-label="Afvinken">${CHECK_SVG}</button>
     <div class="main"><div class="t">${esc(t.title) || 'Naamloos'}</div>${t.note || tag ? `<div class="s note">${tag}${esc(t.note)}</div>` : ''}</div>${GRIP}</div>`;
@@ -97,13 +109,13 @@ function toggleDone(date, id) {
 function renderDay() {
   const d = viewDate, w = wd(d), t0 = today();
   const ws = weekStart(d);
-  const all = tasksOn(d);
+  const all = shownOn(d);
   const open = all.filter(t => !isDone(d, t.id)), done = all.filter(t => isDone(d, t.id));
   const pct = all.length ? Math.round(done.length / all.length * 100) : 0;
   const rel = d === t0 ? 'vandaag' : d === addDays(t0, 1) ? 'morgen' : d === addDays(t0, -1) ? 'gisteren' : '';
   // 7 dagen met de bekeken dag (standaard vandaag) groot in het midden
   const chips = [-3, -2, -1, 0, 1, 2, 3].map(off => {
-    const date = addDays(d, off), s = SHORT[wd(date) - 1], ts = tasksOn(date), left = ts.filter(t => !isDone(date, t.id)).length;
+    const date = addDays(d, off), s = SHORT[wd(date) - 1], ts = shownOn(date), left = ts.filter(t => !isDone(date, t.id)).length;
     const mark = !ts.length ? '' : left ? `<i>${left}</i>` : '<i class="alldone">✓</i>';
     return `<button class="dchip ${date === d ? 'on' : ''} ${date === t0 ? 'today' : ''} ${date < t0 ? 'past' : ''}" data-date="${date}"><span>${s}</span><b>${parseISO(date).getDate()}</b>${mark || '<i></i>'}</button>`;
   }).join('');
@@ -115,13 +127,14 @@ function renderDay() {
       <button class="iconbtn" id="nextD" aria-label="Volgende dag">›</button>
     </div>
     <div class="days7">${chips}</div>
+    ${filterBar()}
     ${open.length ? `<div class="section-h big">Te doen</div><div class="list" data-group="open" data-date="${d}">${open.map(t => itemHTML(t, d)).join('')}</div>` : ''}
-    ${!all.length ? `<div class="emptystate">Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.</div>`
+    ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
       : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
     <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
     ${done.length ? `<div class="section-h big">Gedaan</div><div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}
     ${all.length ? `<div class="summary" style="margin-top:18px">
-      <div class="row"><div><div class="k">Gedaan ${rel || 'op ' + DAYNAMES[w - 1]}</div><div class="big num">${done.length} van ${all.length}</div></div>
+      <div class="row"><div><div class="k">${labelFilter ? esc(labelFilter) + ' gedaan' : 'Gedaan'} ${rel || 'op ' + DAYNAMES[w - 1]}</div><div class="big num">${done.length} van ${all.length}</div></div>
       <div style="text-align:right"><div class="k">Nog te doen</div><div class="num" style="font-weight:600">${open.length}</div></div></div>
       <div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}`;
 
@@ -131,6 +144,7 @@ function renderDay() {
   $('#nextD').onclick = () => { viewDate = addDays(viewDate, 1); render(); };
   const tt = $('#toToday'); if (tt) tt.onclick = () => { viewDate = today(); render(); };
   v.querySelectorAll('.dchip').forEach(c => c.onclick = () => { viewDate = c.dataset.date; render(); });
+  bindFilter(v);
   $('#addDaily').onclick = () => editTask(null, { days: [1, 2, 3, 4, 5, 6, 7], date: d });
   $('#addOnce').onclick = () => editTask(null, { once: true, date: d });
   bindItems(v);
@@ -144,7 +158,7 @@ function renderWeek() {
   let total = 0, doneN = 0;
   let pastN = 0;
   const blocks = SHORT.map((s, i) => {
-    const date = addDays(ws, i), ts = tasksOn(date), past = date < t0;
+    const date = addDays(ws, i), ts = shownOn(date), past = date < t0;
     total += ts.length; doneN += ts.filter(t => isDone(date, t.id)).length;
     if (past) { pastN++; if (!showPast) return ''; }
     return `<div class="dayblock ${past ? 'past' : ''}"><div class="section-h big"><span><span class="dn" data-goto="${date}">${cap(DAYNAMES[i])}</span><span class="dd">${dm(date)}</span>${date === t0 ? '<span class="pill green">vandaag</span>' : ''}</span>
@@ -159,6 +173,7 @@ function renderWeek() {
       <div style="text-align:center"><div class="lbl">WEEK ${weekNo(ws)}</div><div class="k">${fmtDate(ws)} t/m ${fmtDate(we)}</div>${isCur ? '' : '<button class="todaybtn" id="curW">Naar deze week</button>'}</div>
       <button class="iconbtn" id="nextW" aria-label="Volgende week">›</button>
     </div>
+    ${filterBar()}
     <p class="hint" style="margin:0 4px 4px">Sleep een taak aan het greepje naar een andere plek of een andere dag.</p>
     ${pastN ? `<button class="pasttoggle" id="pastT">${showPast ? '▾ Afgelopen dagen verbergen' : `▸ ${pastN === 7 ? 'Deze week is voorbij' : 'Afgelopen dagen'} (${pastN}) tonen`}</button>` : ''}
     ${blocks}
@@ -173,6 +188,7 @@ function renderWeek() {
   $('#nextW').onclick = () => { viewDate = addDays(viewDate, 7); render(); };
   const cw = $('#curW'); if (cw) cw.onclick = () => { viewDate = today(); render(); };
   v.querySelectorAll('[data-goto]').forEach(el => el.onclick = () => { viewDate = el.dataset.goto; tab = 'day'; render(); window.scrollTo(0, 0); });
+  bindFilter(v);
   v.querySelectorAll('[data-add]').forEach(b => b.onclick = () => editTask(null, { day: Number(b.dataset.add), date: b.dataset.date }));
   bindItems(v);
   makeDraggable(v, ({ moved, lists }) => {
@@ -266,9 +282,11 @@ function editTask(id, ctx = {}) {
   const isNew = !id;
   const src = isNew ? null : taskById(id);
   if (!isNew && !src) return;
-  const t = isNew ? { id: uid(), title: '', note: '', days: ctx.once ? [] : (ctx.days || [ctx.day || wd(ctx.date || viewDate)]), date: ctx.once ? (ctx.date || viewDate) : '' }
+  const t = isNew ? { id: uid(), title: '', note: '', label: labelFilter, days: ctx.once ? [] : (ctx.days || [ctx.day || wd(ctx.date || viewDate)]), date: ctx.once ? (ctx.date || viewDate) : '' }
     : JSON.parse(JSON.stringify(src));
   let once = !!t.date;
+  let lab = t.label || '';
+  const labelChips = () => [['', 'Geen'], ...state.labels.map(l => [l, l])].map(([k, n]) => `<button type="button" class="chip ${lab === k ? 'on' : ''}" data-lab="${esc(k)}">${esc(n)}</button>`).join('') + '<button type="button" class="chip add" id="t-newlab">＋ Nieuw label</button>';
   const ctxDate = ctx.date || viewDate;
   const titleFor = () => isNew ? (once ? (ctxDate === today() ? 'Taak voor vandaag' : 'Taak voor één dag') : (ctx.days ? 'Taak voor elke dag' : 'Nieuwe wekelijkse taak')) : 'Taak bewerken';
   openSheet(`
@@ -276,6 +294,8 @@ function editTask(id, ctx = {}) {
     <div class="seg" id="t-freq"><button type="button" data-f="week" class="${once ? '' : 'on'}">Elke week</button><button type="button" data-f="once" class="${once ? 'on' : ''}">Eén keer</button></div>
     <div class="field"><label>Taak</label><input id="t-name" value="${esc(t.title)}" placeholder="bijv. Boodschappen doen" enterkeyhint="next"></div>
     <div class="field"><label>Omschrijving</label><textarea id="t-note" placeholder="bijv. Melk, brood en kaas halen bij de AH">${esc(t.note)}</textarea></div>
+    <div class="field"><label>Label</label><div class="chips wrap" id="t-labs">${labelChips()}</div>
+      <div class="newlab" id="t-newlab-w" style="display:none"><input id="t-newlab-in" placeholder="bijv. Werk of Huishouden" enterkeyhint="done"><button type="button" class="btn primary" id="t-newlab-ok">Toevoegen</button></div></div>
     <div class="field" id="t-days-w" ${once ? 'style="display:none"' : ''}><label>Op welke dag(en)?</label>
       <div class="daypick" id="t-days">${SHORT.map((s, i) => `<button type="button" data-d="${i + 1}" class="${(t.days || []).includes(i + 1) ? 'on' : ''}">${s}</button>`).join('')}</div>
       <div class="quick"><button type="button" data-q="work">Werkdagen</button><button type="button" data-q="all">Elke dag</button><button type="button" data-q="none">Wissen</button></div></div>
@@ -285,6 +305,20 @@ function editTask(id, ctx = {}) {
       <button class="btn ghost" id="t-cancel">Annuleren</button><button class="btn primary" id="t-save">Opslaan</button></div>`,
     root => {
       root.querySelectorAll('#t-days button').forEach(b => b.onclick = () => b.classList.toggle('on'));
+      const bindLabs = () => {
+        root.querySelectorAll('#t-labs [data-lab]').forEach(c => c.onclick = () => { lab = c.dataset.lab; root.querySelector('#t-labs').innerHTML = labelChips(); bindLabs(); });
+        root.querySelector('#t-newlab').onclick = () => { root.querySelector('#t-newlab-w').style.display = ''; root.querySelector('#t-newlab-in').focus(); };
+      };
+      bindLabs();
+      const addLab = () => {
+        const n = root.querySelector('#t-newlab-in').value.trim(); if (!n) return;
+        const ex = state.labels.find(l => l.toLowerCase() === n.toLowerCase());
+        if (!ex) { state.labels.push(n); save(); }
+        lab = ex || n; root.querySelector('#t-newlab-in').value = ''; root.querySelector('#t-newlab-w').style.display = 'none';
+        root.querySelector('#t-labs').innerHTML = labelChips(); bindLabs();
+      };
+      root.querySelector('#t-newlab-ok').onclick = addLab;
+      root.querySelector('#t-newlab-in').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addLab(); } };
       root.querySelectorAll('.quick button').forEach(b => b.onclick = () => {
         const set = { work: [1, 2, 3, 4, 5], all: [1, 2, 3, 4, 5, 6, 7], none: [] }[b.dataset.q];
         root.querySelectorAll('#t-days button').forEach(x => x.classList.toggle('on', set.includes(Number(x.dataset.d))));
@@ -311,6 +345,7 @@ function editTask(id, ctx = {}) {
         t.title = root.querySelector('#t-name').value.trim();
         if (!t.title) { toast('Vul een taak in'); return; }
         t.note = root.querySelector('#t-note').value.trim();
+        t.label = lab;
         if (once) {
           t.date = root.querySelector('#t-date').value; if (!t.date) { toast('Kies een datum'); return; }
           t.days = [];
@@ -342,10 +377,22 @@ function renderSettings() {
       <button class="btn ghost" style="width:100%" id="s-clean">Oude eenmalige taken verwijderen</button></div>` : ''}
     ${standalone ? '' : `<div class="card"><h3>Op je beginscherm zetten</h3><p>Open deze pagina in Safari, tik op het deel-icoon (vierkant met pijl) en kies <b>Zet op beginscherm</b>. Daarna werkt de app als een gewone app, ook offline.</p></div>`}
     <div class="card"><h3>Over deze app</h3><p class="num" style="margin:0">Taken <b style="color:var(--ink)">versie ${APP_VERSION}</b> · ${fmtDateY(APP_DATE)}<br>${window.Capacitor ? 'iPhone-app' : 'Web-app'}</p></div>
+    <div class="card"><h3>Labels</h3><p>Geef taken een label, zoals Boodschappen. Bovenaan de Dag en de Week kun je dan op dat label filteren.</p>
+      <div class="picklist">${state.labels.length ? state.labels.map((l, i) => { const n = state.tasks.filter(t => t.label === l).length;
+        return `<div class="pick"><span>${esc(l)} <small>· ${n} ${n === 1 ? 'taak' : 'taken'}</small></span><button class="todaybtn" data-dellab="${i}">Verwijderen</button></div>`; }).join('') : '<div class="pick"><span><small>Nog geen labels</small></span></div>'}</div>
+      <div class="newlab" style="margin-top:10px"><input id="s-newlab" placeholder="Nieuw label"><button class="btn primary" id="s-addlab">Toevoegen</button></div></div>
     <div class="card"><h3>Overzicht</h3><p class="num">${weekly} wekelijkse ${weekly === 1 ? 'taak' : 'taken'} · ${onceN} eenmalige ${onceN === 1 ? 'taak' : 'taken'}</p>
       <button class="btn danger" style="padding:0" id="s-reset">Alles wissen en opnieuw beginnen</button></div>`;
   const sb = $('#s-badge'); if (sb) sb.onchange = () => { state.settings.badge = sb.checked; save(); updateBadge(); toast(sb.checked ? 'Getal staat aan' : 'Getal staat uit'); };
   $('#s-export').onclick = exportData;
+  $('#s-addlab').onclick = () => { const n = $('#s-newlab').value.trim(); if (!n) return;
+    if (state.labels.some(l => l.toLowerCase() === n.toLowerCase())) { toast('Dat label bestaat al'); return; }
+    state.labels.push(n); save(); render(); toast('Label toegevoegd'); };
+  $('#v-settings').querySelectorAll('[data-dellab]').forEach(b => b.onclick = () => {
+    const l = state.labels[Number(b.dataset.dellab)];
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Zeker weten?'; return; }
+    state.labels = state.labels.filter(x => x !== l); state.tasks.forEach(t => { if (t.label === l) t.label = ''; });
+    if (labelFilter === l) labelFilter = ''; save(); render(); toast('Label verwijderd'); });
   $('#s-import').onclick = () => $('#s-file').click();
   $('#s-file').onchange = e => importData(e.target.files[0]);
   const cl = $('#s-clean');
@@ -383,7 +430,7 @@ function importData(file) {
   const fr = new FileReader();
   fr.onload = () => {
     try { const d = JSON.parse(fr.result); if (!Array.isArray(d.tasks)) throw 0;
-      state = { version: 1, tasks: d.tasks, done: d.done || {}, seq: d.seq || {}, settings: { badge: true, ...(d.settings || {}) } }; save(); render(); toast('Backup teruggezet'); }
+      state = { version: 1, tasks: d.tasks, done: d.done || {}, seq: d.seq || {}, labels: Array.isArray(d.labels) ? d.labels : ['Boodschappen'], settings: { badge: true, ...(d.settings || {}) } }; save(); render(); toast('Backup teruggezet'); }
     catch { toast('Dit is geen geldig backupbestand'); }
   };
   fr.readAsText(file);
