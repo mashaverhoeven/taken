@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -34,6 +34,7 @@ const wd = s => (parseISO(s).getDay() + 6) % 7 + 1;           // 1 = maandag …
 const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
 const weekStart = s => addDays(s, 1 - wd(s));
 const weekNo = s => { const d = parseISO(s); d.setDate(d.getDate() + 4 - ((d.getDay() + 6) % 7 + 1)); const y = new Date(d.getFullYear(), 0, 1); return Math.ceil(((d - y) / 864e5 + 1) / 7); };
+const dm = s => { const d = parseISO(s); return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}`; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* Welke taken staan er op een datum, in de eigen volgorde */
@@ -59,6 +60,7 @@ function applyOrder(date, ids) {
 
 /* ============ UI-basis ============ */
 let tab = 'day';
+let showPast = false;
 let viewDate = today();
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1800); }
@@ -74,7 +76,7 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></
 function itemHTML(t, date) {
   const done = isDone(date, t.id);
   const tag = t.date ? '<span class="pill blue">Eén keer</span>' : '';
-  return `<div class="item ${done ? 'done' : ''}" data-id="${t.id}" data-date="${date}">
+  return `<div class="item ${done ? 'done' : 'open'}" data-id="${t.id}" data-date="${date}">
     <button class="check ${done ? 'on' : ''}" data-check="${t.id}" data-date="${date}" aria-label="Afvinken">${CHECK_SVG}</button>
     <div class="main"><div class="t">${esc(t.title) || 'Naamloos'}</div>${t.note || tag ? `<div class="s note">${tag}${esc(t.note)}</div>` : ''}</div>${GRIP}</div>`;
 }
@@ -102,20 +104,20 @@ function renderDay() {
   const chips = SHORT.map((s, i) => {
     const date = addDays(ws, i), ts = tasksOn(date), left = ts.filter(t => !isDone(date, t.id)).length;
     const mark = !ts.length ? '' : left ? `<i>${left}</i>` : '<i class="alldone">✓</i>';
-    return `<button class="dchip ${date === d ? 'on' : ''} ${date === t0 ? 'today' : ''}" data-date="${date}"><span>${s}</span><b>${parseISO(date).getDate()}</b>${mark || '<i></i>'}</button>`;
+    return `<button class="dchip ${date === d ? 'on' : ''} ${date === t0 ? 'today' : ''} ${date < t0 ? 'past' : ''}" data-date="${date}"><span>${s}</span><b>${parseISO(date).getDate()}</b>${mark || '<i></i>'}</button>`;
   }).join('');
 
   $('#v-day').innerHTML = `
     <div class="monthbar">
       <button class="iconbtn" id="prevD" aria-label="Vorige dag">‹</button>
-      <div style="text-align:center"><div class="lbl">${DAYNAMES[w - 1].toUpperCase()}</div><div class="k">${fmtDateY(d)}${rel ? ' · ' + rel : ''}</div>${d === t0 ? '' : '<button class="todaybtn" id="toToday">Naar vandaag</button>'}</div>
+      <div style="text-align:center"><div class="lbl">${DAYNAMES[w - 1].toUpperCase()} ${dm(d)}</div><div class="k">${rel ? cap(rel) : 'Week ' + weekNo(d)}${d < t0 ? ' · archief' : ''}</div>${d === t0 ? '' : '<button class="todaybtn" id="toToday">Naar vandaag</button>'}</div>
       <button class="iconbtn" id="nextD" aria-label="Volgende dag">›</button>
     </div>
     <div class="days7">${chips}</div>
     ${open.length ? `<div class="section-h big">Te doen</div><div class="list" data-group="open" data-date="${d}">${open.map(t => itemHTML(t, d)).join('')}</div>` : ''}
     ${!all.length ? `<div class="emptystate">Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.</div>`
       : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
-    <div class="addrow"><button class="addbtn2" id="addWeekly">＋ Elke ${DAYNAMES[w - 1]}</button><button class="addbtn2" id="addOnce">＋ Alleen ${fmtDate(d)}</button></div>
+    <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
     ${done.length ? `<div class="section-h big">Gedaan</div><div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}
     ${all.length ? `<div class="summary" style="margin-top:18px">
       <div class="row"><div><div class="k">Gedaan ${rel || 'op ' + DAYNAMES[w - 1]}</div><div class="big num">${done.length} van ${all.length}</div></div>
@@ -123,11 +125,12 @@ function renderDay() {
       <div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}`;
 
   const v = $('#v-day');
+  v.classList.toggle('past', d < t0);
   $('#prevD').onclick = () => { viewDate = addDays(viewDate, -1); render(); };
   $('#nextD').onclick = () => { viewDate = addDays(viewDate, 1); render(); };
   const tt = $('#toToday'); if (tt) tt.onclick = () => { viewDate = today(); render(); };
   v.querySelectorAll('.dchip').forEach(c => c.onclick = () => { viewDate = c.dataset.date; render(); });
-  $('#addWeekly').onclick = () => editTask(null, { day: w, date: d });
+  $('#addDaily').onclick = () => editTask(null, { days: [1, 2, 3, 4, 5, 6, 7], date: d });
   $('#addOnce').onclick = () => editTask(null, { once: true, date: d });
   bindItems(v);
   makeDraggable(v, ({ lists }) => { lists.forEach(l => applyOrder(l.date, l.ids)); save(); render(); });
@@ -138,12 +141,14 @@ function renderWeek() {
   const ws = weekStart(viewDate), t0 = today(), isCur = ws === weekStart(t0);
   const we = addDays(ws, 6);
   let total = 0, doneN = 0;
+  let pastN = 0;
   const blocks = SHORT.map((s, i) => {
-    const date = addDays(ws, i), ts = tasksOn(date);
+    const date = addDays(ws, i), ts = tasksOn(date), past = date < t0;
     total += ts.length; doneN += ts.filter(t => isDone(date, t.id)).length;
-    return `<div class="section-h big"><span><span class="dn" data-goto="${date}">${cap(DAYNAMES[i])}</span><span class="dd">${fmtDate(date)}</span>${date === t0 ? '<span class="pill green">vandaag</span>' : ''}</span>
+    if (past) { pastN++; if (!showPast) return ''; }
+    return `<div class="dayblock ${past ? 'past' : ''}"><div class="section-h big"><span><span class="dn" data-goto="${date}">${cap(DAYNAMES[i])}</span><span class="dd">${dm(date)}</span>${date === t0 ? '<span class="pill green">vandaag</span>' : ''}</span>
       <button class="todaybtn" data-add="${i + 1}" data-date="${date}" aria-label="Taak toevoegen op ${DAYNAMES[i]}">＋ Taak</button></div>
-      <div class="list" data-group="week" data-day="${i + 1}" data-date="${date}">${ts.map(t => itemHTML(t, date)).join('')}</div>`;
+      <div class="list" data-group="week" data-day="${i + 1}" data-date="${date}">${ts.map(t => itemHTML(t, date)).join('')}</div></div>`;
   }).join('');
   const pct = total ? Math.round(doneN / total * 100) : 0;
 
@@ -154,6 +159,7 @@ function renderWeek() {
       <button class="iconbtn" id="nextW" aria-label="Volgende week">›</button>
     </div>
     <p class="hint" style="margin:0 4px 4px">Sleep een taak aan het greepje naar een andere plek of een andere dag.</p>
+    ${pastN ? `<button class="pasttoggle" id="pastT">${showPast ? '▾ Afgelopen dagen verbergen' : `▸ ${pastN === 7 ? 'Deze week is voorbij' : 'Afgelopen dagen'} (${pastN}) tonen`}</button>` : ''}
     ${blocks}
     <div class="summary" style="margin-top:22px">
       <div class="row"><div><div class="k">Gedaan deze week</div><div class="big num">${doneN} van ${total}</div></div>
@@ -161,6 +167,7 @@ function renderWeek() {
       <div class="bar"><i style="width:${pct}%"></i></div></div>`;
 
   const v = $('#v-week');
+  const pt = $('#pastT'); if (pt) pt.onclick = () => { showPast = !showPast; render(); };
   $('#prevW').onclick = () => { viewDate = addDays(viewDate, -7); render(); };
   $('#nextW').onclick = () => { viewDate = addDays(viewDate, 7); render(); };
   const cw = $('#curW'); if (cw) cw.onclick = () => { viewDate = today(); render(); };
@@ -258,11 +265,11 @@ function editTask(id, ctx = {}) {
   const isNew = !id;
   const src = isNew ? null : taskById(id);
   if (!isNew && !src) return;
-  const t = isNew ? { id: uid(), title: '', note: '', days: ctx.once ? [] : [ctx.day || wd(ctx.date || viewDate)], date: ctx.once ? (ctx.date || viewDate) : '' }
+  const t = isNew ? { id: uid(), title: '', note: '', days: ctx.once ? [] : (ctx.days || [ctx.day || wd(ctx.date || viewDate)]), date: ctx.once ? (ctx.date || viewDate) : '' }
     : JSON.parse(JSON.stringify(src));
   let once = !!t.date;
   const ctxDate = ctx.date || viewDate;
-  const titleFor = () => isNew ? (once ? 'Taak voor één dag' : 'Nieuwe wekelijkse taak') : 'Taak bewerken';
+  const titleFor = () => isNew ? (once ? (ctxDate === today() ? 'Taak voor vandaag' : 'Taak voor één dag') : (ctx.days ? 'Taak voor elke dag' : 'Nieuwe wekelijkse taak')) : 'Taak bewerken';
   openSheet(`
     <h2 id="t-h">${titleFor()}</h2>
     <div class="seg" id="t-freq"><button type="button" data-f="week" class="${once ? '' : 'on'}">Elke week</button><button type="button" data-f="once" class="${once ? 'on' : ''}">Eén keer</button></div>
@@ -328,7 +335,7 @@ function renderSettings() {
       <button class="btn primary" style="width:100%" id="s-export">Backup exporteren</button></div>
     <div class="card"><h3>Backup terugzetten</h3><p>Kies een eerder geëxporteerd backupbestand (.json). Dit vervangt de huidige gegevens.</p>
       <button class="btn ghost" style="width:100%" id="s-import">Backup kiezen…</button><input type="file" id="s-file" accept="application/json,.json" hidden></div>
-    ${hasBadge() ? `<div class="card"><h3>Getal op het app-icoon</h3><p>Een rood bolletje op het icoon met het aantal taken dat je vandaag nog moet doen. De eerste keer vraagt je iPhone of Taken meldingen mag sturen: kies <b>Sta toe</b>. Je krijgt geen berichten, alleen het getal.</p>
+    ${badgeOK ? `<div class="card"><h3>Getal op het app-icoon</h3><p>Een rood bolletje op het icoon met het aantal taken dat je vandaag nog moet doen. De eerste keer vraagt je iPhone of Taken meldingen mag sturen: kies <b>Sta toe</b>. Je krijgt geen berichten, alleen het getal.</p>
       <label class="toggle">Getal tonen <input type="checkbox" id="s-badge" ${state.settings.badge ? 'checked' : ''}></label></div>` : ''}
     ${past ? `<div class="card"><h3>Opruimen</h3><p>${past} ${past === 1 ? 'eenmalige taak ligt' : 'eenmalige taken liggen'} in het verleden.</p>
       <button class="btn ghost" style="width:100%" id="s-clean">Oude eenmalige taken verwijderen</button></div>` : ''}
@@ -385,14 +392,19 @@ function importData(file) {
    Alleen in de iPhone-app (niet in de browser). Zet het aantal open taken van vandaag op het icoon
    en geeft de aantallen voor de komende 14 dagen door, zodat het getal om middernacht vanzelf klopt. */
 const hasBadge = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
+let badgeOK = null; // null = nog onbekend, true = iPhone-code aanwezig, false = niet (bijv. de snelle versie)
 const openCount = date => tasksOn(date).filter(t => !isDone(date, t.id)).length;
 function updateBadge(now) {
-  if (!hasBadge()) return;
+  if (!hasBadge() || badgeOK === false) return;
   clearTimeout(updateBadge._t);
   const send = () => {
     const t = today();
     const upcoming = Array.from({ length: 14 }, (_, i) => { const date = addDays(t, i + 1); return { date, count: openCount(date) }; });
-    try { window.Capacitor.nativePromise('TakenBadge', 'update', { enabled: !!state.settings.badge, today: openCount(t), upcoming }).catch(() => {}); } catch {}
+    try {
+      window.Capacitor.nativePromise('TakenBadge', 'update', { enabled: !!state.settings.badge, today: openCount(t), upcoming })
+        .then(() => { if (badgeOK !== true) { badgeOK = true; if (tab === 'settings') render(); } })
+        .catch(() => { badgeOK = false; });
+    } catch { badgeOK = false; }
   };
   if (now) send(); else updateBadge._t = setTimeout(send, 150);
 }
