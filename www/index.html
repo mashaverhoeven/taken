@@ -200,6 +200,14 @@ body.nosel{-webkit-user-select:none;user-select:none}
 @media (prefers-reduced-motion:reduce){.heartpop b{animation:heartfade 3s ease forwards}.heartpop b svg,.heartpop .ring{animation:none}.heartpop i{display:none}
   @keyframes heartfade{0%,80%{opacity:1}100%{opacity:0}}}
 
+/* verplaatsen */
+.movebtns{display:flex;flex-wrap:wrap;gap:8px}
+.movebtns button{border:1.5px solid var(--accent);background:var(--card);color:var(--accent);border-radius:99px;padding:9px 14px;font-size:14px;font-weight:650;cursor:pointer}
+#t-mvdate{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}
+.pastnote{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:10px 10px 10px 14px;border-radius:14px;
+  background:var(--accent-soft);color:var(--accent);font-weight:650;font-size:14px}
+.pastnote button{flex:none;border:none;background:var(--accent);color:var(--on-accent);border-radius:99px;padding:8px 13px;font-size:14px;font-weight:650;cursor:pointer}
+
 /* tabbalk */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);

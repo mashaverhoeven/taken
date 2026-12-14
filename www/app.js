@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -89,6 +89,14 @@ function detach(src, fromDate, fields = {}) {
   if (one.date === fromDate) applyOrder(fromDate, shown.map(id => id === src.id ? one.id : id));
   moveDone(fromDate, src.id, one.date, one.id);
   return one;
+}
+// Verplaatst één keer van een taak naar een andere datum (bij een herhalende taak alleen die ene keer)
+function moveOccurrence(t, fromDate, toDate) {
+  if (!t || fromDate === toDate) return false;
+  if (!t.date && onDate(t, toDate)) return false; // herhalende taak staat die dag al
+  if (t.date) { moveDone(fromDate, t.id, toDate, t.id); t.date = toDate; applyOrder(toDate, tasksOn(toDate).map(x => x.id)); }
+  else detach(t, fromDate, { date: toDate });
+  return true;
 }
 function askSeries(title, t, date, onOnly, onAll, onCancel) {
   openSheet(`<h2>${title}</h2>
@@ -179,6 +187,7 @@ function renderDay() {
     </div>
     <div class="days7">${chips}</div>
     ${filterBar()}
+    ${d < t0 && open.length ? `<div class="pastnote"><span>${open.length} ${open.length === 1 ? 'taak' : 'taken'} niet afgerond</span><button id="mvAll">Alles naar vandaag</button></div>` : ''}
     ${open.length ? `<div class="section-h big">Te doen</div><div class="list" data-group="open" data-date="${d}">${open.map(t => itemHTML(t, d)).join('')}</div>` : ''}
     ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
       : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
@@ -193,6 +202,12 @@ function renderDay() {
 
   const v = $('#v-day');
   v.classList.toggle('past', d < t0);
+  const ma = $('#mvAll');
+  if (ma) ma.onclick = () => {
+    let n = 0, al = 0; open.forEach(t => { if (moveOccurrence(t, d, t0)) n++; else al++; });
+    save(); viewDate = t0; render();
+    toast(n ? `${n} ${n === 1 ? 'taak' : 'taken'} naar vandaag${al ? ` · ${al} stond${al === 1 ? '' : 'en'} er al` : ''}` : 'Deze taken staan vandaag al op je lijst');
+  };
   $('#prevD').onclick = () => { viewDate = addDays(viewDate, -1); render(); };
   $('#nextD').onclick = () => { viewDate = addDays(viewDate, 1); render(); };
   const tt = $('#toToday'); if (tt) tt.onclick = () => { viewDate = today(); render(); };
@@ -413,6 +428,11 @@ function editTask(id, ctx = {}) {
       <div class="quick"><button type="button" data-q="work">Werkdagen</button><button type="button" data-q="all">Elke dag</button><button type="button" data-q="none">Wissen</button></div></div>
     <div class="field" id="t-date-w" ${once ? '' : 'style="display:none"'}><label>Datum</label><input type="date" id="t-date" value="${t.date || ctxDate}"></div>
     ${!isNew ? `<p class="hint" style="margin-top:4px">${isDone(ctxDate, t.id) ? '✓ Gedaan op ' : 'Nog niet gedaan op '}${DAYNAMES[wd(ctxDate) - 1]} ${fmtDate(ctxDate)}. Afvinken doe je met het rondje in de lijst.</p>` : ''}
+    ${!isNew && onDate(src, ctxDate) ? `<div class="field"><label>Verplaatsen${src.date ? '' : ' (alleen deze keer)'}</label><div class="movebtns">
+      ${ctxDate < today() ? '<button type="button" data-mv="today">Naar vandaag</button>' : ''}
+      <button type="button" data-mv="next">${ctxDate === today() ? 'Naar morgen' : 'Naar ' + DAYNAMES[wd(addDays(ctxDate, 1)) - 1]}</button>
+      <button type="button" data-mv="pick">Andere dag…</button></div>
+      <input type="date" id="t-mvdate" style="display:none;margin-top:8px"></div>` : ''}
     <div class="actions">${isNew ? '' : '<button class="btn danger" id="t-del">Verwijderen</button>'}
       <button class="btn ghost" id="t-cancel">Annuleren</button><button class="btn primary" id="t-save">Opslaan</button></div>`,
     root => {
@@ -444,6 +464,15 @@ function editTask(id, ctx = {}) {
         root.querySelector('#t-h').textContent = titleFor();
       });
       root.querySelector('#t-cancel').onclick = closeSheet;
+      const doMove = to => { if (!to || to === ctxDate) return;
+        if (!moveOccurrence(src, ctxDate, to)) { toast(`Staat op ${longDate(to)} al`); return; }
+        save(); closeSheet(); render(); toast(`Verplaatst naar ${longDate(to)}`); };
+      root.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+        if (b.dataset.mv === 'today') doMove(today());
+        else if (b.dataset.mv === 'next') doMove(addDays(ctxDate, 1));
+        else { const inp = root.querySelector('#t-mvdate'); inp.style.display = ''; inp.value = addDays(ctxDate, 1); inp.focus(); try { inp.showPicker && inp.showPicker(); } catch {} }
+      });
+      const mvd = root.querySelector('#t-mvdate'); if (mvd) mvd.onchange = () => doMove(mvd.value);
       const del = root.querySelector('#t-del');
       if (del) del.onclick = () => {
         if (!src.date) {
