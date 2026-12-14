@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '2.9';
+const APP_VERSION = '3.0';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -164,7 +164,8 @@ function renderDay() {
   const pct = all.length ? Math.round(done.length / all.length * 100) : 0;
   const rel = d === t0 ? 'vandaag' : d === addDays(t0, 1) ? 'morgen' : d === addDays(t0, -1) ? 'gisteren' : '';
   // 7 dagen met de bekeken dag (standaard vandaag) groot in het midden
-  const chips = [-3, -2, -1, 0, 1, 2, 3].map(off => {
+  // schuifbare strook: 4 weken terug en 8 weken vooruit, bekeken dag groot in het midden
+  const chips = Array.from({ length: 85 }, (_, i) => i - 28).map(off => {
     const date = addDays(d, off), s = SHORT[wd(date) - 1], ts = shownOn(date), left = ts.filter(t => !isDone(date, t.id)).length;
     const mark = !ts.length ? '' : left ? `<i>${left}</i>` : '<i class="alldone">✓</i>';
     return `<button class="dchip ${date === d ? 'on' : ''} ${date === t0 ? 'today' : ''} ${date < t0 ? 'past' : ''}" data-date="${date}"><span>${s}</span><b>${parseISO(date).getDate()}</b>${mark || '<i></i>'}</button>`;
@@ -196,6 +197,8 @@ function renderDay() {
   $('#nextD').onclick = () => { viewDate = addDays(viewDate, 1); render(); };
   const tt = $('#toToday'); if (tt) tt.onclick = () => { viewDate = today(); render(); };
   v.querySelectorAll('.dchip').forEach(c => c.onclick = () => { viewDate = c.dataset.date; render(); });
+  const strip = v.querySelector('.days7'), onChip = strip.querySelector('.dchip.on');
+  if (onChip) strip.scrollLeft = onChip.offsetLeft - (strip.clientWidth - onChip.offsetWidth) / 2;
   bindFilter(v);
   const dt = $('#doneT'); if (dt) dt.onclick = () => { showDone = !showDone; render(); };
   $('#addDaily').onclick = () => editTask(null, { days: [1, 2, 3, 4, 5, 6, 7], date: d });
@@ -211,7 +214,7 @@ function renderDay() {
   let sx = 0, sy = 0, dx = 0, active = false, decided = false, horiz = false, busy = false;
   v.addEventListener('touchstart', e => {
     active = false;
-    if (busy || e.touches.length !== 1 || e.target.closest('.grip, .chips') || document.body.classList.contains('nosel')) return;
+    if (busy || e.touches.length !== 1 || e.target.closest('.grip, .chips, .days7') || document.body.classList.contains('nosel')) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; active = true; decided = false; horiz = false;
   }, { passive: true });
   v.addEventListener('touchmove', e => {

@@ -62,7 +62,12 @@ main{padding:6px 14px 10px;flex:1;display:flex;flex-direction:column;overflow-x:
 .todaybtn{border:none;background:none;color:var(--accent);font-weight:600;font-size:14px;padding:4px 8px;cursor:pointer}
 
 /* dagknoppen ma t/m zo */
-.days7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:5px;margin:0 0 6px;align-items:center}
+.days7{--small:max(38px,calc((100vw - 28px - 30px - 72px) / 6));display:flex;gap:5px;align-items:center;position:relative;
+  overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  margin:0 -14px 6px;padding:4px 14px 10px;scroll-padding:0 14px}
+.days7::-webkit-scrollbar{display:none}
+.days7 .dchip{flex:0 0 var(--small);scroll-snap-align:center}
+.days7 .dchip.on{flex-basis:72px}
 .dchip.on{padding:9px 0 7px;border-radius:16px;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
 .dchip.on b{font-size:27px;line-height:1.05}
 .dchip.on span{font-size:13px}
