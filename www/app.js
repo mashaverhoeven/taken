@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -203,6 +203,51 @@ function renderDay() {
   bindItems(v);
   makeDraggable(v, ({ lists }) => { lists.forEach(l => applyOrder(l.date, l.ids)); save(); render(); });
 }
+
+/* ============ Swipen tussen dagen ============
+   Veeg op de Dag naar links (volgende dag) of rechts (vorige dag). Niet vanaf het sleepgreepje of de filterbalk. */
+(function () {
+  const v = $('#v-day');
+  let sx = 0, sy = 0, dx = 0, active = false, decided = false, horiz = false, busy = false;
+  v.addEventListener('touchstart', e => {
+    active = false;
+    if (busy || e.touches.length !== 1 || e.target.closest('.grip, .chips') || document.body.classList.contains('nosel')) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; active = true; decided = false; horiz = false;
+  }, { passive: true });
+  v.addEventListener('touchmove', e => {
+    if (!active) return;
+    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    if (!decided) {
+      if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+      decided = true; horiz = Math.abs(mx) > Math.abs(my) * 1.3;
+      if (!horiz) { active = false; return; }
+      v.style.transition = 'none';
+    }
+    e.preventDefault();
+    dx = mx;
+    v.style.transform = `translateX(${dx * 0.85}px)`;
+    v.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 900));
+  }, { passive: false });
+  const end = () => {
+    if (!active || !horiz) { active = false; return; }
+    active = false;
+    const w = window.innerWidth;
+    v.style.transition = 'transform .18s ease-out, opacity .18s ease-out';
+    if (Math.abs(dx) < Math.min(80, w * 0.2)) { v.style.transform = ''; v.style.opacity = ''; return; }
+    const dir = dx < 0 ? 1 : -1;   // naar links vegen = volgende dag
+    busy = true;
+    v.style.transform = `translateX(${-dir * w}px)`; v.style.opacity = '0';
+    setTimeout(() => {
+      viewDate = addDays(viewDate, dir); render();
+      v.style.transition = 'none'; v.style.transform = `translateX(${dir * w * 0.35}px)`; v.style.opacity = '0';
+      void v.offsetWidth;
+      v.style.transition = 'transform .22s ease-out, opacity .22s ease-out'; v.style.transform = ''; v.style.opacity = '';
+      setTimeout(() => { v.style.transition = ''; busy = false; }, 240);
+    }, 170);
+  };
+  v.addEventListener('touchend', end);
+  v.addEventListener('touchcancel', end);
+})();
 
 /* ============ Week ============ */
 function renderWeek() {
