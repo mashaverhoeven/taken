@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '3.1';
+const APP_VERSION = '3.2';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -152,7 +152,7 @@ function celebrate() {
   }).join('');
   box.innerHTML = `<b><span class="ring"></span><span class="ring r2"></span>${HEART_BIG}</b>${minis}`;
   document.body.appendChild(box);
-  setTimeout(() => box.remove(), 3900);
+  setTimeout(() => box.remove(), 2700);
 }
 function toggleDone(date, id) {
   const t = taskById(id); if (!t) return;
@@ -190,7 +190,7 @@ function renderDay() {
     ${d < t0 && open.length ? `<div class="pastnote"><span>${open.length} ${open.length === 1 ? 'taak' : 'taken'} niet afgerond</span><button id="mvAll">Alles naar vandaag</button></div>` : ''}
     ${open.length ? `<div class="section-h big">Te doen</div><div class="list" data-group="open" data-date="${d}">${open.map(t => itemHTML(t, d)).join('')}</div>` : ''}
     ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
-      : !open.length ? `<div class="emptystate">Alles gedaan voor ${rel || DAYNAMES[w - 1]}. 🎉</div>` : ''}
+      : !open.length ? `<div class="emptystate alldone">Alles gedaan voor ${rel || DAYNAMES[w - 1]}! <span class="miniheart">${HEART}</span></div>` : ''}
     <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
     ${all.length ? `<div class="bottomzone" id="bz">
       <div class="donecard">
