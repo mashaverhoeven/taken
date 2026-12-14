@@ -100,12 +100,8 @@ main{padding:6px 14px 10px;flex:1;display:flex;flex-direction:column}
 .item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .s{font-size:13px;color:var(--muted);margin-top:1px}
 .item .s.note{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.item.open{--rose:color-mix(in srgb,var(--accent) 24%,var(--accent-soft));background:var(--rose);border-top-color:color-mix(in srgb,var(--accent) 18%,var(--rose))}
-.item.open .s{color:color-mix(in srgb,var(--ink) 72%,var(--rose))}
-.item.open .grip{color:color-mix(in srgb,var(--ink) 60%,var(--rose))}
-.list:has(> .item.open){border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
 .item.open .t{font-weight:700;font-size:17px}
-.item.open .check{border-color:var(--accent);border-width:2.5px;background:var(--card)}
+.item.open .check{border-color:var(--accent);border-width:2.5px;background:var(--accent-soft)}
 .item.done{background:transparent}
 .item.done .t{font-weight:500}
 #v-day .list[data-group=done]{background:transparent;border-style:dashed}
