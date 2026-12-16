@@ -1,6 +1,6 @@
 'use strict';
 /* Versie: verhoog bij elke wijziging */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 const APP_DATE = '2026-12-11';
 
 /* ============ Opslag ============ */
@@ -191,14 +191,14 @@ function renderDay() {
     ${open.length ? `<div class="section-h big">Te doen</div><div class="list" data-group="open" data-date="${d}">${open.map(t => itemHTML(t, d)).join('')}</div>` : ''}
     ${!all.length ? `<div class="emptystate">${labelFilter ? `Geen taken met label ${esc(labelFilter)} op ${DAYNAMES[w - 1]}.` : `Nog geen taken op ${DAYNAMES[w - 1]}.<br>Voeg hieronder je eerste taak toe.`}</div>`
       : !open.length ? `<div class="emptystate alldone">Alles gedaan voor ${rel || DAYNAMES[w - 1]} <span class="miniheart">${HEART}</span></div>` : ''}
-    <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
-    ${all.length ? `<div class="bottomzone" id="bz">
-      <div class="donecard">
+    <div class="bottomzone" id="bz">
+      <div class="addrow"><button class="addbtn2" id="addOnce">＋ ${d === t0 ? 'Alleen vandaag' : 'Alleen deze dag'}</button><button class="addbtn2" id="addDaily">＋ Elke dag</button></div>
+      ${all.length ? `<div class="donecard">
         <button class="fold" id="doneT" ${done.length ? '' : 'disabled'} aria-expanded="${showDone}"><span class="dh">Gedaan <span class="cnt">(${done.length})</span></span>${done.length ? `<span class="foldlink">${showDone ? 'Verbergen ▾' : 'Tonen ›'}</span>` : ''}</button>
         <div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><span class="num">${done.length} van ${all.length}${labelFilter ? ' ' + esc(labelFilter.toLowerCase()) : ''}</span></div>
       </div>
-      ${showDone && done.length ? `<div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}
-    </div>` : ''}`;
+      ${showDone && done.length ? `<div class="list" data-group="done" data-date="${d}">${done.map(t => itemHTML(t, d)).join('')}</div>` : ''}` : ''}
+    </div>`;
 
   const v = $('#v-day');
   v.classList.toggle('past', d < t0);
